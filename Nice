@@ -1,0 +1,808 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local TeleportService = game:GetService("TeleportService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualUser = game:GetService("VirtualUser")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+-- Hàm tìm index trong bảng (thay thế table.find)
+local function getTabIndex(tab, value)
+    for i, v in ipairs(tab) do
+        if v == value then return i end
+    end
+    return nil
+end
+
+local AutoSuper, AutoGolden = false, false
+local GoldenConnection
+local AntiLag = false
+local AntiLagConnection
+
+-- Hyper Hack variables
+local HyperHack = false
+local HYPER_AMOUNT = 999999999
+local HyperLoop = nil
+local HyperValue = nil
+local LastTarget = nil  -- Biến lưu kết quả scan đã chọn
+
+local TP_SUPER = CFrame.new(24.12,23.70,-0.20)
+local TP_SUPER_WAIT = CFrame.new(15.61,22.70,8.79)
+local RANDOM_OFFSET = 2
+local SUPER_COOLDOWN = 7
+
+-- ==================== UI CUSTOM CỦA V ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CubeFarmCustom"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.fromOffset(400,500)
+MainFrame.Position = UDim2.new(0.5,-200,0.5,-250)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22,22,22)
+MainFrame.Active = true
+MainFrame.Draggable = true
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,12)
+
+local Stroke = Instance.new("UIStroke", MainFrame)
+Stroke.Color = Color3.fromRGB(60,60,60)
+Stroke.Thickness = 1.5
+
+-- Header
+local Header = Instance.new("Frame", MainFrame)
+Header.Size = UDim2.new(1,0,0,45)
+Header.BackgroundTransparency = 1
+
+local Title = Instance.new("TextLabel", Header)
+Title.Size = UDim2.new(1,-50,1,0)
+Title.Position = UDim2.fromOffset(15,0)
+Title.BackgroundTransparency = 1
+Title.Text = "Cube Game V2.0 - Premium"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.TextColor3 = Color3.new(1,1,1)
+
+local CloseBtn = Instance.new("TextButton", Header)
+CloseBtn.Size = UDim2.fromOffset(30,30)
+CloseBtn.Position = UDim2.new(1,-40,0.5,-15)
+CloseBtn.Text = "X"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200,40,40)
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0,8)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+-- Tab buttons container
+local TabContainer = Instance.new("Frame", MainFrame)
+TabContainer.Position = UDim2.fromOffset(0,45)
+TabContainer.Size = UDim2.new(1,0,0,45)
+TabContainer.BackgroundTransparency = 1
+
+local TabPadding = Instance.new("UIPadding", TabContainer)
+TabPadding.PaddingLeft = UDim.new(0,10)
+TabPadding.PaddingRight = UDim.new(0,10)
+
+local TabLayout = Instance.new("UIListLayout", TabContainer)
+TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.Padding = UDim.new(0,5)
+TabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- Create tab buttons
+local Tabs = {}
+local TabNames = {"Auto Farm", "Info", "System", "Tools"}
+local TabColors = {
+    Color3.fromRGB(0,150,255),  -- Auto Farm
+    Color3.fromRGB(255,150,0),   -- Info
+    Color3.fromRGB(150,0,255),   -- System
+    Color3.fromRGB(0,255,150)    -- Tools
+}
+
+for i, name in ipairs(TabNames) do
+    local btn = Instance.new("TextButton", TabContainer)
+    btn.Name = name.."Btn"
+    btn.Size = UDim2.new(0.25,-5,1,-10)
+    btn.Text = name
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = i == 1 and TabColors[i] or Color3.fromRGB(45,45,45)
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
+    
+    Tabs[name] = btn
+end
+
+-- Content container
+local ContentContainer = Instance.new("Frame", MainFrame)
+ContentContainer.Position = UDim2.fromOffset(0,95)
+ContentContainer.Size = UDim2.new(1,0,1,-95)
+ContentContainer.BackgroundTransparency = 1
+
+-- Create content frames for each tab
+local TabContents = {}
+
+for i, name in ipairs(TabNames) do
+    local frame = Instance.new("ScrollingFrame", ContentContainer)
+    frame.Name = name.."Content"
+    frame.Size = UDim2.new(1,0,1,0)
+    frame.BackgroundTransparency = 1
+    frame.BorderSizePixel = 0
+    frame.ScrollBarThickness = 5
+    frame.ScrollBarImageColor3 = Color3.fromRGB(100,100,100)
+    frame.CanvasSize = UDim2.new(0,0,0,0)
+    frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    frame.Visible = i == 1
+    
+    local layout = Instance.new("UIListLayout", frame)
+    layout.Padding = UDim.new(0,10)
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    
+    local padding = Instance.new("UIPadding", frame)
+    padding.PaddingLeft = UDim.new(0,15)
+    padding.PaddingRight = UDim.new(0,15)
+    padding.PaddingTop = UDim.new(0,10)
+    padding.PaddingBottom = UDim.new(0,10)
+    
+    TabContents[name] = frame
+end
+
+-- Tab switching function (đã sửa lỗi table.find)
+local function SwitchTab(tabName)
+    for name, btn in pairs(Tabs) do
+        if name == tabName then
+            btn.BackgroundColor3 = TabColors[getTabIndex(TabNames, name)]  -- dùng hàm tự tạo
+        else
+            btn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+        end
+        TabContents[name].Visible = (name == tabName)
+    end
+end
+
+-- Connect tab buttons
+Tabs["Auto Farm"].MouseButton1Click:Connect(function() SwitchTab("Auto Farm") end)
+Tabs["Info"].MouseButton1Click:Connect(function() SwitchTab("Info") end)
+Tabs["System"].MouseButton1Click:Connect(function() SwitchTab("System") end)
+Tabs["Tools"].MouseButton1Click:Connect(function() SwitchTab("Tools") end)
+
+-- Helper function to create buttons
+local function CreateButton(parent, text, color, order)
+    local Button = Instance.new("TextButton", parent)
+    Button.Size = UDim2.new(1,0,0,45)
+    Button.BackgroundColor3 = color or Color3.fromRGB(45,45,45)
+    Button.TextColor3 = Color3.new(1,1,1)
+    Button.Font = Enum.Font.Gotham
+    Button.TextSize = 15
+    Button.Text = text
+    Button.LayoutOrder = order or 0
+    Instance.new("UICorner", Button).CornerRadius = UDim.new(0,10)
+    return Button
+end
+
+local function CreateLabel(parent, text, size, order)
+    local label = Instance.new("TextLabel", parent)
+    label.Size = UDim2.new(1,0,0,size or 30)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextSize = 14
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.LayoutOrder = order or 0
+    return label
+end
+
+-- ==================== TAB 1: AUTO FARM ====================
+local FarmFrame = TabContents["Auto Farm"]
+
+CreateLabel(FarmFrame, "AUTO FARM SETTINGS", 30, 1)
+
+local ToggleSuperBtn = CreateButton(FarmFrame, "Auto TP Super: OFF", nil, 2)
+local ToggleGoldenBtn = CreateButton(FarmFrame, "Auto TP GoldenCube: OFF", nil, 3)
+local RejoinBtn = CreateButton(FarmFrame, "Rejoin Server", Color3.fromRGB(0,150,255), 4)
+
+ToggleSuperBtn.MouseButton1Click:Connect(function()
+    AutoSuper = not AutoSuper
+    ToggleSuperBtn.Text = "Auto TP Super: " .. (AutoSuper and "ON" or "OFF")
+    ToggleSuperBtn.BackgroundColor3 = AutoSuper and Color3.fromRGB(0,170,0) or Color3.fromRGB(45,45,45)
+end)
+
+ToggleGoldenBtn.MouseButton1Click:Connect(function()
+    AutoGolden = not AutoGolden
+    ToggleGoldenBtn.Text = "Auto TP GoldenCube: " .. (AutoGolden and "ON" or "OFF")
+    ToggleGoldenBtn.BackgroundColor3 = AutoGolden and Color3.fromRGB(0,170,0) or Color3.fromRGB(45,45,45)
+
+    if AutoGolden then
+        if not GoldenConnection and ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents") then
+            GoldenConnection = ReplicatedStorage.DefaultChatSystemChatEvents.OnMessageDoneFiltering.OnClientEvent:Connect(function(data)
+                if data.FromSpeaker ~= "System" then return end
+                if string.find(string.lower(data.Message),"has spawned") then
+                    for _, obj in pairs(workspace:GetDescendants()) do
+                        if obj:IsA("Part") and string.find(obj.Name,"GoldenCube") then
+                            local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                            if hrp then 
+                                hrp.CFrame = obj.CFrame + Vector3.new(0,5,0)
+                                game.StarterGui:SetCore("SendNotification",{Title="GoldenCube!",Text="TP Auto!",Duration=3})
+                            end
+                            break
+                        end
+                    end
+                end
+            end)
+        end
+    else
+        if GoldenConnection then GoldenConnection:Disconnect() GoldenConnection = nil end
+    end
+end)
+
+RejoinBtn.MouseButton1Click:Connect(function()
+    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+end)
+
+-- ==================== TAB 2: INFO ====================
+local InfoFrame = TabContents["Info"]
+
+CreateLabel(InfoFrame, "📌 SCRIPT INFORMATION", 30, 1)
+CreateLabel(InfoFrame, "────────────────", 20, 2)
+
+local infoText = [[
+PRIVATE SCRIPT V2.0
+
+✨ FEATURES:
+• Auto TP Super Cube
+• Auto TP Golden Cube
+• Anti-Lag System
+• Hyper Cube Hack (Full Scan)
+• Infinity Yield Admin
+
+📝 NOTE:
+Private version - All features unlocked
+]]
+
+CreateLabel(InfoFrame, infoText, 180, 3)
+CreateLabel(InfoFrame, "────────────────", 20, 4)
+CreateLabel(InfoFrame, "Status: ✅ Loaded - Private", 25, 5)
+
+-- ==================== TAB 3: SYSTEM ====================
+local SystemFrame = TabContents["System"]
+
+CreateLabel(SystemFrame, "⚡ SYSTEM OPTIMIZATION", 30, 1)
+CreateLabel(SystemFrame, "────────────────", 20, 2)
+
+local ToggleAntiLagBtn = CreateButton(SystemFrame, "Anti-Lag: OFF", nil, 3)
+
+ToggleAntiLagBtn.MouseButton1Click:Connect(function()
+    AntiLag = not AntiLag
+    ToggleAntiLagBtn.Text = "Anti-Lag: " .. (AntiLag and "ON" or "OFF")
+    ToggleAntiLagBtn.BackgroundColor3 = AntiLag and Color3.fromRGB(0,170,0) or Color3.fromRGB(45,45,45)
+    
+    if AntiLag then
+        if not AntiLagConnection then
+            AntiLagConnection = RunService.Heartbeat:Connect(function()
+                Lighting.GlobalShadows = false
+                Lighting.FogEnd = 1e10
+                workspace.Terrain.WaterWaveSize = 0
+                workspace.Terrain.WaterWaveSpeed = 0
+                workspace.Terrain.WaterReflectance = 0
+                workspace.Terrain.WaterTransparency = 1
+            end)
+        end
+    else
+        if AntiLagConnection then
+            AntiLagConnection:Disconnect()
+            AntiLagConnection = nil
+            Lighting.GlobalShadows = true
+            Lighting.FogEnd = 100000
+        end
+    end
+end)
+
+local OptimizeBtn = CreateButton(SystemFrame, "Optimize Memory", Color3.fromRGB(255,150,0), 4)
+OptimizeBtn.MouseButton1Click:Connect(function()
+    collectgarbage()
+    game.StarterGui:SetCore("SendNotification", {Title="System", Text="Memory optimized!", Duration=3})
+end)
+
+-- ==================== TAB 4: TOOLS ====================
+local ToolsFrame = TabContents["Tools"]
+
+-- Infinity Yield Section
+CreateLabel(ToolsFrame, "🔧 INFINITY YIELD", 30, 1)
+CreateLabel(ToolsFrame, "────────────────", 20, 2)
+
+local IYBtn = CreateButton(ToolsFrame, "Load Infinity Yield", Color3.fromRGB(0,200,200), 3)
+
+IYBtn.MouseButton1Click:Connect(function()
+    pcall(function()
+        loadstring(game:HttpGet('https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source'))()
+    end)
+end)
+
+CreateLabel(ToolsFrame, " ", 10, 4)
+
+-- KẾT THÚC PHẦN 1. Copy xong phần này thì chạy thử xem UI đã hiện chưa, rồi copy tiếp phần 2 bên dưới.
+-- ==================== PHẦN 2: HYPER HACK ====================
+
+-- Hyper Hack Section
+CreateLabel(ToolsFrame, "⚡ HYPER HACK (FULL SCAN)", 30, 5)
+CreateLabel(ToolsFrame, "────────────────", 20, 6)
+
+-- Hàm scan toàn bộ workspace
+local function ScanWorkspaceForHyperCube(showNotification)
+    local results = {}
+    local totalScanned = 0
+    
+    if showNotification then
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "🔍 Scanning...", 
+            Text = "Đang quét toàn bộ workspace", 
+            Duration = 1
+        })
+    end
+    
+    -- Scan workspace
+    for _, obj in pairs(workspace:GetDescendants()) do
+        totalScanned = totalScanned + 1
+        if obj:IsA("IntValue") or obj:IsA("NumberValue") then
+            local nameLower = string.lower(obj.Name)
+            if string.find(nameLower, "hyper") or 
+               string.find(nameLower, "cube") or 
+               string.find(nameLower, "hc") or
+               string.find(nameLower, "coin") then
+                table.insert(results, {
+                    Name = obj.Name,
+                    Value = obj.Value,
+                    Path = obj:GetFullName(),
+                    Location = "Workspace"
+                })
+            end
+        end
+    end
+    
+    -- Scan Players
+    for _, player in pairs(Players:GetPlayers()) do
+        for _, obj in pairs(player:GetDescendants()) do
+            totalScanned = totalScanned + 1
+            if obj:IsA("IntValue") or obj:IsA("NumberValue") then
+                local nameLower = string.lower(obj.Name)
+                if string.find(nameLower, "hyper") or 
+                   string.find(nameLower, "cube") or 
+                   string.find(nameLower, "hc") or
+                   string.find(nameLower, "coin") then
+                    table.insert(results, {
+                        Name = obj.Name,
+                        Value = obj.Value,
+                        Path = obj:GetFullName(),
+                        Location = "Player: " .. player.Name
+                    })
+                end
+            end
+        end
+    end
+    
+    -- Scan ReplicatedStorage
+    if ReplicatedStorage then
+        for _, obj in pairs(ReplicatedStorage:GetDescendants()) do
+            totalScanned = totalScanned + 1
+            if obj:IsA("IntValue") or obj:IsA("NumberValue") then
+                local nameLower = string.lower(obj.Name)
+                if string.find(nameLower, "hyper") or 
+                   string.find(nameLower, "cube") or 
+                   string.find(nameLower, "hc") then
+                    table.insert(results, {
+                        Name = obj.Name,
+                        Value = obj.Value,
+                        Path = obj:GetFullName(),
+                        Location = "ReplicatedStorage"
+                    })
+                end
+            end
+        end
+    end
+    
+    return results, totalScanned
+end
+
+-- Hàm lấy object từ path
+local function GetObjectFromPath(path)
+    local success, obj = pcall(function()
+        return loadstring("return " .. path)()
+    end)
+    if success and obj then
+        return obj
+    end
+    return nil
+end
+
+-- Nút SCAN + HIỆN BIẾN
+local HyperScanBtn = CreateButton(ToolsFrame, "🔍 SCAN + HIỆN BIẾN", Color3.fromRGB(255,128,0), 7)
+
+HyperScanBtn.MouseButton1Click:Connect(function()
+    local results, total = ScanWorkspaceForHyperCube(true)
+    
+    if #results > 0 then
+        -- Tạo khung hiện danh sách
+        local listFrame = Instance.new("Frame", ScreenGui)
+        listFrame.Size = UDim2.fromOffset(450, 400)
+        listFrame.Position = UDim2.new(0.5, -225, 0.5, -200)
+        listFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+        listFrame.Active = true
+        listFrame.Visible = true
+        listFrame.ZIndex = 10
+        Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 12)
+        
+        -- Tiêu đề
+        local title = Instance.new("TextLabel", listFrame)
+        title.Size = UDim2.new(1, 0, 0, 40)
+        title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+        title.Text = "📋 DANH SÁCH BIẾN (" .. #results .. " cái)"
+        title.TextColor3 = Color3.new(1,1,1)
+        title.Font = Enum.Font.GothamBold
+        title.TextSize = 16
+        Instance.new("UICorner", title).CornerRadius = UDim.new(0, 12)
+        
+        -- Nút đóng
+        local closeBtn = Instance.new("TextButton", listFrame)
+        closeBtn.Size = UDim2.fromOffset(30, 30)
+        closeBtn.Position = UDim2.new(1, -35, 0, 5)
+        closeBtn.Text = "✕"
+        closeBtn.BackgroundColor3 = Color3.fromRGB(200,40,40)
+        closeBtn.TextColor3 = Color3.new(1,1,1)
+        closeBtn.Font = Enum.Font.GothamBold
+        Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+        closeBtn.MouseButton1Click:Connect(function() listFrame:Destroy() end)
+        
+        -- Khung cuộn
+        local scrolling = Instance.new("ScrollingFrame", listFrame)
+        scrolling.Position = UDim2.fromOffset(0, 45)
+        scrolling.Size = UDim2.new(1, 0, 1, -90)
+        scrolling.BackgroundTransparency = 1
+        scrolling.ScrollBarThickness = 8
+        scrolling.CanvasSize = UDim2.new(0, 0, 0, #results * 45)
+        
+        local layout = Instance.new("UIListLayout", scrolling)
+        layout.Padding = UDim.new(0, 3)
+        
+        -- Hiện từng biến
+        for i, item in ipairs(results) do
+            local btn = Instance.new("TextButton", scrolling)
+            btn.Size = UDim2.new(1, -10, 0, 40)
+            btn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+            btn.Text = ""
+            btn.ZIndex = 11
+            Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+            
+            -- Tên
+            local nameLabel = Instance.new("TextLabel", btn)
+            nameLabel.Size = UDim2.fromOffset(120, 40)
+            nameLabel.Position = UDim2.fromOffset(5, 0)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.Text = item.Name
+            nameLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
+            nameLabel.TextSize = 12
+            nameLabel.Font = Enum.Font.GothamBold
+            nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+            
+            -- Giá trị
+            local valLabel = Instance.new("TextLabel", btn)
+            valLabel.Size = UDim2.fromOffset(80, 40)
+            valLabel.Position = UDim2.fromOffset(130, 0)
+            valLabel.BackgroundTransparency = 1
+            valLabel.Text = tostring(item.Value)
+            valLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+            valLabel.TextSize = 12
+            
+            -- Vị trí (rút gọn)
+            local shortPath = string.gsub(item.Path, ".*%.", "")
+            if #shortPath > 15 then shortPath = string.sub(shortPath, 1, 12) .. "..." end
+            
+            local locLabel = Instance.new("TextLabel", btn)
+            locLabel.Size = UDim2.fromOffset(100, 40)
+            locLabel.Position = UDim2.fromOffset(215, 0)
+            locLabel.BackgroundTransparency = 1
+            locLabel.Text = shortPath
+            locLabel.TextColor3 = Color3.fromRGB(150, 150, 255)
+            locLabel.TextSize = 10
+            locLabel.TextXAlignment = Enum.TextXAlignment.Left
+            
+            -- Nút COPY
+            local copyBtn = Instance.new("TextButton", btn)
+            copyBtn.Size = UDim2.fromOffset(40, 30)
+            copyBtn.Position = UDim2.new(1, -45, 0.5, -15)
+            copyBtn.Text = "📋"
+            copyBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+            copyBtn.TextColor3 = Color3.new(1,1,1)
+            copyBtn.TextSize = 16
+            Instance.new("UICorner", copyBtn).CornerRadius = UDim.new(0, 5)
+            
+            copyBtn.MouseButton1Click:Connect(function()
+                if setclipboard then 
+                    setclipboard(item.Path)
+                    game.StarterGui:SetCore("SendNotification", {
+                        Title = "📋 ĐÃ COPY", 
+                        Text = "Path: " .. item.Name, 
+                        Duration = 1
+                    })
+                else
+                    game.StarterGui:SetCore("SendNotification", {
+                        Title = "❌ LỖI", 
+                        Text = "Không thể copy", 
+                        Duration = 1
+                    })
+                end
+            end)
+            
+            -- Chọn biến
+            btn.MouseButton1Click:Connect(function()
+                LastTarget = item
+                
+                -- Bỏ highlight các nút khác
+                for _, b in pairs(scrolling:GetChildren()) do
+                    if b:IsA("TextButton") and b ~= btn then
+                        b.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+                    end
+                end
+                -- Highlight nút đang chọn
+                btn.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+                
+                game.StarterGui:SetCore("SendNotification", {
+                    Title = "✅ ĐÃ CHỌN", 
+                    Text = item.Name .. " = " .. item.Value, 
+                    Duration = 1
+                })
+            end)
+        end
+        
+        -- Nút tự động chọn (ưu tiên leaderstats)
+        local autoSelectBtn = Instance.new("TextButton", listFrame)
+        autoSelectBtn.Size = UDim2.new(1, -20, 0, 30)
+        autoSelectBtn.Position = UDim2.new(0.5, -215, 1, -35)
+        autoSelectBtn.Text = "🎯 TỰ ĐỘNG CHỌN (ưu tiên leaderstats)"
+        autoSelectBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 150)
+        autoSelectBtn.TextColor3 = Color3.new(1,1,1)
+        autoSelectBtn.TextSize = 12
+        autoSelectBtn.Font = Enum.Font.GothamBold
+        Instance.new("UICorner", autoSelectBtn).CornerRadius = UDim.new(0, 6)
+        
+        autoSelectBtn.MouseButton1Click:Connect(function()
+            for _, item in ipairs(results) do
+                if string.find(item.Path, LocalPlayer.Name) and string.find(item.Path, "leaderstats") then
+                    LastTarget = item
+                    game.StarterGui:SetCore("SendNotification", {
+                        Title = "✅ ĐÃ CHỌN", 
+                        Text = item.Name .. " (leaderstats)", 
+                        Duration = 2
+                    })
+                    listFrame:Destroy()
+                    break
+                end
+            end
+            
+            if not LastTarget then
+                game.StarterGui:SetCore("SendNotification", {
+                    Title = "❌ KHÔNG CÓ", 
+                    Text = "Không tìm thấy biến trong leaderstats", 
+                    Duration = 2
+                })
+            end
+        end)
+        
+    else
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "❌ KHÔNG CÓ", 
+            Text = "Không tìm thấy biến nào!", 
+            Duration = 3
+        })
+    end
+end)
+
+-- Nút Force Hook
+local HyperToggle = CreateButton(ToolsFrame, "Force Hook: OFF", nil, 8)
+
+local function StartHyperHook(amount)
+    if HyperLoop then 
+        HyperLoop:Disconnect()
+        HyperLoop = nil
+    end
+    
+    if not LastTarget then
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "❌ CHƯA CHỌN", 
+            Text = "Bấm SCAN + HIỆN BIẾN để chọn biến trước!", 
+            Duration = 3
+        })
+        return false
+    end
+    
+    local obj = GetObjectFromPath(LastTarget.Path)
+    if obj then
+        HyperValue = obj
+        HyperLoop = RunService.Heartbeat:Connect(function()
+            if HyperHack and HyperValue and HyperValue.Parent then
+                HyperValue.Value = amount
+            end
+        end)
+        HyperValue.Value = amount
+        
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "✅ HOOKED", 
+            Text = string.format("Đang force: %s = %s", LastTarget.Name, tostring(amount)), 
+            Duration = 3
+        })
+        return true
+    else
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "❌ LỖI", 
+            Text = "Không thể truy cập biến", 
+            Duration = 2
+        })
+        return false
+    end
+end
+
+HyperToggle.MouseButton1Click:Connect(function()
+    HyperHack = not HyperHack
+    HyperToggle.Text = "Force Hook: " .. (HyperHack and "ON" or "OFF")
+    HyperToggle.BackgroundColor3 = HyperHack and Color3.fromRGB(0,170,0) or Color3.fromRGB(45,45,45)
+    
+    if HyperHack then
+        StartHyperHook(HYPER_AMOUNT)
+    elseif HyperLoop then
+        HyperLoop:Disconnect()
+        HyperLoop = nil
+    end
+end)
+
+-- Nút Amount
+local HyperAmountBtn = CreateButton(ToolsFrame, "Amount: " .. tostring(HYPER_AMOUNT), Color3.fromRGB(200,150,0), 9)
+
+HyperAmountBtn.MouseButton1Click:Connect(function()
+    -- Tạo dialog nhập số
+    local dialog = Instance.new("Frame", ScreenGui)
+    dialog.Size = UDim2.fromOffset(300, 150)
+    dialog.Position = UDim2.new(0.5, -150, 0.5, -75)
+    dialog.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    dialog.Active = true
+    dialog.Visible = true
+    dialog.ZIndex = 20
+    Instance.new("UICorner", dialog).CornerRadius = UDim.new(0, 12)
+    
+    local input = Instance.new("TextBox", dialog)
+    input.Size = UDim2.new(1, -40, 0, 40)
+    input.Position = UDim2.new(0.5, -130, 0.5, -20)
+    input.PlaceholderText = "Enter amount"
+    input.Text = tostring(HYPER_AMOUNT)
+    input.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+    input.TextColor3 = Color3.new(1, 1, 1)
+    input.TextSize = 14
+    input.ZIndex = 21
+    Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
+    
+    local confirm = Instance.new("TextButton", dialog)
+    confirm.Size = UDim2.new(0.5, -5, 0, 40)
+    confirm.Position = UDim2.new(0, 20, 1, -45)
+    confirm.Text = "Confirm"
+    confirm.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+    confirm.TextColor3 = Color3.new(1, 1, 1)
+    confirm.TextSize = 14
+    confirm.ZIndex = 21
+    Instance.new("UICorner", confirm).CornerRadius = UDim.new(0, 8)
+    
+    local cancel = Instance.new("TextButton", dialog)
+    cancel.Size = UDim2.new(0.5, -5, 0, 40)
+    cancel.Position = UDim2.new(0.5, 5, 1, -45)
+    cancel.Text = "Cancel"
+    cancel.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+    cancel.TextColor3 = Color3.new(1, 1, 1)
+    cancel.TextSize = 14
+    cancel.ZIndex = 21
+    Instance.new("UICorner", cancel).CornerRadius = UDim.new(0, 8)
+    
+    confirm.MouseButton1Click:Connect(function()
+        local num = tonumber(input.Text)
+        if num and num >= 1 then
+            HYPER_AMOUNT = num
+            HyperAmountBtn.Text = "Amount: " .. num
+            if HyperHack and HyperValue then
+                HyperValue.Value = num
+                game.StarterGui:SetCore("SendNotification", {
+                    Title = "✅ UPDATED", 
+                    Text = "Amount = " .. num, 
+                    Duration = 1
+                })
+            end
+        end
+        dialog:Destroy()
+    end)
+    
+    cancel.MouseButton1Click:Connect(function()
+        dialog:Destroy()
+    end)
+end)
+
+-- Nút Apply Once
+local HyperApplyBtn = CreateButton(ToolsFrame, "Apply Once", Color3.fromRGB(0,150,255), 10)
+
+HyperApplyBtn.MouseButton1Click:Connect(function()
+    if not LastTarget then
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "❌ CHƯA CHỌN", 
+            Text = "Bấm SCAN + HIỆN BIẾN để chọn biến trước!", 
+            Duration = 3
+        })
+        return
+    end
+    
+    local obj = GetObjectFromPath(LastTarget.Path)
+    if obj then
+        obj.Value = HYPER_AMOUNT
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "✅ APPLIED", 
+            Text = string.format("%s = %s", LastTarget.Name, tostring(HYPER_AMOUNT)), 
+            Duration = 2
+        })
+    else
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "❌ LỖI", 
+            Text = "Không thể truy cập biến", 
+            Duration = 2
+        })
+    end
+end)
+
+-- Auto hook on respawn
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(2)
+    if HyperHack and LastTarget then
+        StartHyperHook(HYPER_AMOUNT)
+    end
+end)
+
+-- ==================== MAIN LOOPS ====================
+task.spawn(function()
+    while true do
+        if AutoSuper then
+            local character = LocalPlayer.Character
+            if character then
+                local hrp = character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local offset = Vector3.new(math.random(-RANDOM_OFFSET,RANDOM_OFFSET),0,math.random(-RANDOM_OFFSET,RANDOM_OFFSET))
+                    hrp.CFrame = TP_SUPER + offset
+                    task.wait(0.3)
+                    offset = Vector3.new(math.random(-RANDOM_OFFSET,RANDOM_OFFSET),0,math.random(-RANDOM_OFFSET,RANDOM_OFFSET))
+                    hrp.CFrame = TP_SUPER_WAIT + offset
+                    task.wait(SUPER_COOLDOWN - 0.8)
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(300) do
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end
+end)
+
+game:GetService("GuiService").ErrorMessageChanged:Connect(function()
+    local err = game:GetService("GuiService").ErrorMessage
+    if err and (string.find(err,"kick") or string.find(err,"disconnect")) then
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end
+end)
+
+print("✅ PRIVATE SCRIPT LOADED - UI CUSTOM CỦA V ĐÃ HOÀN CHỈNH!")
+game.StarterGui:SetCore("SendNotification", {
+    Title = "✅ PRIVATE SCRIPT", 
+    Text = "UI CỦA V - Scan + Copy + Select", 
+    Duration = 5
+})
